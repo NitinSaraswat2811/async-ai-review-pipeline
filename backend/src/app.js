@@ -1,11 +1,23 @@
 const express = require("express");
-const cookieParser = require("cookie-parser");
 const cors = require("cors");
 
 const app = express();
 
-app.use(express.json());
-app.use(cookieParser());
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || "*",
+  })
+);
 
-const authRouter = require("")
+app.use(express.json({limit : "2mb"}));
+
+// Health check route
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    status: "ok",
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString(),
+  });
+});
+
 module.exports = app;
