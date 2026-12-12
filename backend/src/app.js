@@ -19,5 +19,7 @@ app.get("/health", (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+const reviewRouter = require("./routes/reviewRoutes");
 
+app.use("/api/reviews", reviewRouter);
 module.exports = app;
