@@ -1,4 +1,4 @@
-const reviewModel = require("../models/ReviewJob");
+const reviewModel = require("../models/ReviewModel");
 const { reviewQueue } = require("../queues/reviewQueue");
 const mongoose = require("mongoose");
 const crypto = require("crypto");
