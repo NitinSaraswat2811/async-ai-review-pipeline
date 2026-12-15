@@ -4,21 +4,7 @@ const { Worker } = require("bullmq");
 const { redisConnectionOptions } = require("../config/redis");
 const { REVIEW_QUEUE_NAME } = require("../queues/reviewQueue");
 const reviewModel = require("../models/ReviewModel");
-
-async function runMockCodeReview(job) {
-  await new Promise((resolve) => setTimeout(resolve, 2500));
-
-  return {
-    summary: `Automated baseline review completed for "${job.title}" (${job.language}).`,
-    score: 82,
-    issues: [
-      {
-        severity: "low",
-        message: "Consider adding input type checks and edge-case handling.",
-      },
-    ],
-  };
-}
+const { generateCodeReview } = require("../services/aiReviewService");
 
 async function processReviewJob(bullJob) {
   const { jobId } = bullJob.data;
@@ -46,7 +32,7 @@ async function processReviewJob(bullJob) {
       $inc: { attempts: 1 },
     });
 
-    const reviewOutput = await runMockCodeReview(jobDoc);
+    const reviewOutput = await generateCodeReview(jobDoc);
 
     await reviewModel.findByIdAndUpdate(jobId, {
       $set: {
@@ -64,10 +50,7 @@ async function processReviewJob(bullJob) {
     await reviewModel.findByIdAndUpdate(jobId, {
       $set: {
         status: "FAILED",
-        error: {
-          code: "WORKER_PROCESSING_ERROR",
-          message: err.message,
-        },
+        error: err.message,
       },
     });
 

@@ -6,13 +6,15 @@
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
-    "worker": "node src/workers/reviewWorker.js"
+    "worker": "node src/workers/reviewWorker.js",
+    "worker:dev": "nodemon src/workers/reviewWorker.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@google/genai": "^2.32.0",
     "bullmq": "^6.7.14",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",

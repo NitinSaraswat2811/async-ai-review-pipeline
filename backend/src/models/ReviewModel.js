@@ -13,21 +13,45 @@ const issueSchema = new mongoose.Schema(
   {
     severity: {
       type: String,
-      enum: ["low", "medium", "high", "critical"],
+      enum: ["high", "medium", "low"],
+      default: "medium",
+    },
+    file: {
+      type: String,
+      default: "snippet",
+    },
+    message: {
+      type: String,
       required: true,
     },
-    location: { type: String, default: null }, // e.g. "auth.js:42" or "Page 3"
-    message: { type: String, required: true },
-    suggestion: { type: String, default: null },
+    suggestion: {
+      type: String,
+      default: "",
+    },
   },
   { _id: false }
 );
 
 const resultSchema = new mongoose.Schema(
   {
-    summary: { type: String, required: true },
-    score: { type: Number, min: 0, max: 100, required: true },
-    issues: { type: [issueSchema], default: [] },
+    summary: {
+      type: String,
+      default: null,
+    },
+    score: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: null,
+    },
+    filesReviewed: {
+      type: [String],
+      default: [],
+    },
+    issues: {
+      type: [issueSchema],
+      default: [],
+    },
   },
   { _id: false }
 );
