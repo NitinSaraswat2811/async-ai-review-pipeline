@@ -5,9 +5,12 @@ const {
   listReviewJobs,
 } = require("../controllers/reviewController.js");
 
+const uploadSingleFile = require('../middleware/uploadMiddleware');
+
 const router = express.Router();
 
-router.post("/", createReviewJob);
+// In Express, you pass middleware as the middle argument:
+router.post('/', uploadSingleFile, createReviewJob);
 router.get("/", listReviewJobs);
 router.get("/:id", getReviewJobById);
 
