@@ -1,4 +1,37 @@
 const { fetchGithubRepoBundle } = require("./githubService");
+const fs = require("fs/promises");
+const path = require("path");
+const pdfParse = require("pdf-parse");
+
+const MAX_PDF_CHARS = 28000;
+// aiReviewService.js `backend/src/services/` mein hai, isliye ../../uploads => backend/uploads
+const uploadsDir = path.resolve(__dirname, "../../uploads");
+
+async function extractTextFromPdf(fileMeta) {
+  if (!fileMeta?.storageKey) {
+    throw new Error("PDF file ka naam (storageKey) job mein missing hai.");
+  }
+
+  // path.basename sirf file ka naam rakhta hai taaki folder se bahar ki koi file na khule
+  const safeFileName = path.basename(fileMeta.storageKey);
+  const pdfPath = path.join(uploadsDir, safeFileName);
+
+  // 1. Disk se PDF ko raw data mein padho
+  const fileBuffer = await fs.readFile(pdfPath);
+
+  // 2. pdf-parse se andar ka saara text nikaalo
+  const parsedPdf = await pdfParse(fileBuffer);
+  const extractedText = (parsedPdf.text || "").trim();
+
+  // Agar PDF sirf photo/scan ho toh text khaali aata hai
+  if (!extractedText) {
+    throw new Error("Is PDF se readable text nahi mila (shayad scanned image PDF hai).");
+  }
+
+  // githubService.js ki tarah 28,000 characters ki limit
+  return extractedText.slice(0, MAX_PDF_CHARS);
+}
+
 
 async function callGroqApi(prompt, apiKey) {
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -85,13 +118,13 @@ function normalizeReviewResult(rawText) {
   const allowedSeverities = new Set(["high", "medium", "low"]);
   const safeIssues = Array.isArray(parsed.issues)
     ? parsed.issues.map((item) => ({
-        severity: allowedSeverities.has(String(item.severity).toLowerCase())
-          ? String(item.severity).toLowerCase()
-          : "medium",
-        file: item.file ? String(item.file) : "snippet",
-        message: String(item.message || "Code improvement recommended."),
-        suggestion: item.suggestion ? String(item.suggestion) : "",
-      }))
+      severity: allowedSeverities.has(String(item.severity).toLowerCase())
+        ? String(item.severity).toLowerCase()
+        : "medium",
+      file: item.file ? String(item.file) : "snippet",
+      message: String(item.message || "Code improvement recommended."),
+      suggestion: item.suggestion ? String(item.suggestion) : "",
+    }))
     : [];
 
   return {
@@ -128,7 +161,8 @@ async function generateCodeReview(job) {
     codeContext = repoBundle.bundleText;
     filesReviewed = repoBundle.filesReviewed;
   } else if (job.inputType === "pdf") {
-    throw new Error("PDF input support will be enabled in Layer 4.");
+    codeContext = await extractTextFromPdf(job.fileMeta);
+    filesReviewed = [job.fileMeta.originalName];
   } else {
     throw new Error(`Unsupported inputType: ${job.inputType}`);
   }
