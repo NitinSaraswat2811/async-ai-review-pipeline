@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+
+/* Visible dark scrollbar for sidebar history & main workspace */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #52525b #18181b;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #18181b;
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #52525b;
+  border-radius: 9999px;
+  border: 2px solid #18181b;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #71717a;
+}
