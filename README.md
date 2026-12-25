@@ -1,10 +1,10 @@
 # Async AI Review Pipeline
 
-An asynchronous, queue-backed backend service that accepts **raw code snippets**, **GitHub repositories**, and **PDF documents** and runs structured AI code/document reviews without blocking HTTP requests.
+An asynchronous, queue-backed full-stack app that accepts **raw code snippets**, **GitHub repositories**, and **PDF documents** and runs structured AI code/document reviews without blocking HTTP requests.
 
-Built with Node.js, Express, MongoDB, Redis/BullMQ, and the Groq API.
+Built with Node.js, Express, MongoDB, Redis/BullMQ, the Groq API, and a React + Vite + Tailwind CSS v4 dashboard.
 
-> **Project Status:** Core backend pipeline is complete and tested locally. A React + Vite dashboard is planned as the next phase.
+> **Project Status:** Core backend pipeline and React + Vite review dashboard are complete and tested locally. Production deployment and minor polish items are next.
 
 ---
 
@@ -26,6 +26,7 @@ Instead, this service decouples **ingestion** from **processing**:
 
 ## Features & Engineering Guardrails
 
+### Backend Pipeline (`backend/`)
 - **Polymorphic Ingestion (`POST /api/reviews`)** — Supports three `inputType` modes through one unified endpoint:
   - `code` — Raw code snippets with language normalization and SHA-256 `contentHash` fingerprinting (stored for deduplication/caching).
   - `github_repo` — Validates and normalizes HTTPS GitHub URLs, filters/sorts relevant source files via the GitHub API, and bundles them within strict token/size budgets.
@@ -40,6 +41,16 @@ Instead, this service decouples **ingestion** from **processing**:
   - Safe pagination (`limit` capped at `50`) and status-filter validation on `GET /api/reviews`.
   - `USE_MOCK_AI=true` mode isolates backend infrastructure benchmarking from external LLM rate limits.
 
+### Frontend Dashboard (`frontend/`)
+- **Unified 3-Mode Submission Panel (`SubmitPanel.jsx`)**
+  - **Code Snippet:** Language selector, paste editor, sample vulnerable route loader, and local file loader (`.js`, `.ts`, `.py`, `.java`, etc. up to 500 KB).
+  - **GitHub Repo:** Client-side HTTPS GitHub repository URL validation.
+  - **PDF Upload:** Drag-and-drop or browse picker with `.pdf` type and **5 MB** client-side size validation.
+- **Scrollable Paginated History Sidebar** — Fixed left sidebar with type tags (`CODE` / `REPO` / `PDF`), status dots, review scores, custom dark scrollbar, and `Prev / Next` pagination (15 jobs per page).
+- **Live Status & Auto-Polling** — Top-bar `/health` status pill and automatic 2-second polling (`GET /api/reviews/:id`) while a selected job is `QUEUED` or `PROCESSING`, syncing the sidebar once it finishes.
+- **Structured Report View (`ReportView.jsx`)** — Color-coded score badge (`/100`), summary, clickable severity count/filter pills (`High`, `Medium`, `Low`, and `Critical` if returned), highlighted `Suggestion` box on each issue card, and automatic **`By Severity` / `By File`** toggle with file filter chips for multi-file reviews.
+- **Proxy-Ready API Layer (`src/api/reviews.js`)** — Uses Vite's dev proxy for `/api` and `/health` locally (no `frontend/.env` required) and supports `VITE_API_BASE_URL` for deployed builds.
+
 ---
 
 ## Project Structure
@@ -48,30 +59,44 @@ Instead, this service decouples **ingestion** from **processing**:
 async-ai-review-pipeline/
 ├── .gitignore
 ├── README.md
-└── backend/
-    ├── scripts/
-    │   └── loadTest.js
-    ├── src/
-    │   ├── config/
-    │   │   ├── db.js
-    │   │   └── redis.js
-    │   ├── controllers/
-    │   │   └── reviewController.js
-    │   ├── middleware/
-    │   │   └── uploadMiddleware.js
-    │   ├── models/
-    │   │   └── ReviewModel.js
-    │   ├── queues/
-    │   │   └── reviewQueue.js
-    │   ├── routes/
-    │   │   └── reviewRoutes.js
-    │   ├── services/
-    │   │   ├── aiReviewService.js
-    │   │   └── githubService.js
-    │   └── workers/
-    │       └── reviewWorker.js
-    ├── uploads/             # Auto-created at runtime (gitignored)
-    └── package.json
+├── backend/
+│   ├── scripts/
+│   │   └── loadTest.js
+│   ├── src/
+│   │   ├── config/
+│   │   │   ├── db.js
+│   │   │   └── redis.js
+│   │   ├── controllers/
+│   │   │   └── reviewController.js
+│   │   ├── middleware/
+│   │   │   └── uploadMiddleware.js
+│   │   ├── models/
+│   │   │   └── ReviewModel.js
+│   │   ├── queues/
+│   │   │   └── reviewQueue.js
+│   │   ├── routes/
+│   │   │   └── reviewRoutes.js
+│   │   ├── services/
+│   │   │   ├── aiReviewService.js
+│   │   │   └── githubService.js
+│   │   └── workers/
+│   │       └── reviewWorker.js
+│   ├── uploads/             # Auto-created at runtime (gitignored)
+│   └── package.json
+└── frontend/
+    ├── .gitignore
+    ├── index.html
+    ├── package.json
+    ├── vite.config.js
+    └── src/
+        ├── api/
+        │   └── reviews.js
+        ├── components/
+        │   ├── ReportView.jsx
+        │   └── SubmitPanel.jsx
+        ├── App.jsx
+        ├── index.css
+        └── main.jsx
 ```
 
 ---
@@ -194,7 +219,7 @@ Run with `USE_MOCK_AI=false` (live Groq API) on a ~100 KB (`102,204` bytes) PDF 
 - **Redis** (local instance or Docker container)
 - **Groq API key** (required when `USE_MOCK_AI=false`)
 
-### Setup & Run
+### 1. Backend Setup & Run
 
 1. **Clone the repository and move into `backend/`:**
    ```bash
@@ -218,26 +243,41 @@ Run with `USE_MOCK_AI=false` (live Groq API) on a ~100 KB (`102,204` bytes) PDF 
 4. **Start the API server and worker (in two separate terminals):**
    Run both from `async-ai-review-pipeline/backend` using the start scripts defined in `backend/package.json` (ensure MongoDB and Redis are already running).
 
-5. **Verify the server is up:**
+5. **Verify the backend is up:**
    ```bash
    curl http://localhost:5000/health
    ```
    You should get a JSON response with `"status": "ok"`.
 
-6. *(Optional)* **Run the ingestion benchmark:**
-   Set `USE_MOCK_AI=true` in `backend/.env`, restart both the API server and worker, then run:
+### 2. Frontend Setup & Run
+
+1. **Open a third terminal and move into `frontend/`:**
    ```bash
-   node scripts/loadTest.js
+   cd async-ai-review-pipeline/frontend
+   npm install
+   npm run dev
    ```
-   Switch `USE_MOCK_AI=false` back and restart both services once done.
+
+2. **Open the dashboard:**
+   Visit `http://localhost:5173`. In local dev, `vite.config.js` proxies `/api` and `/health` to the backend on port `5000`, so no `frontend/.env` file is needed. *(When deploying later, set `VITE_API_BASE_URL` to your deployed API URL — never put secrets in `VITE_*` variables.)*
+
+### 3. *(Optional)* Run the Ingestion Benchmark
+Set `USE_MOCK_AI=true` in `backend/.env`, restart both the API server and worker, then run from `backend/`:
+```bash
+node scripts/loadTest.js
+```
+Switch `USE_MOCK_AI=false` back and restart both services once done.
 
 > **Note:** Keep `.env`, `node_modules/`, and `uploads/` listed in `.gitignore` so secrets and uploaded PDFs are never committed.
 
+---
 
 ## Roadmap
 
-- [ ] React + Vite dashboard for submitting reviews, polling live status, and browsing history
+- [x] React + Vite dashboard for submitting reviews, polling live status, and browsing history
+- [ ] Sidebar status & input-type filter controls
 - [ ] Automatic cleanup of temporary uploaded PDFs after job completion or permanent failure
 - [ ] `contentHash` caching to return prior `COMPLETED` results for duplicate code submissions
 - [ ] PDF prompt adaptation (distinguishing source code PDFs vs technical docs/resumes)
 - [ ] `DELETE /api/reviews/:id` endpoint and stale-job recovery for interrupted workers
+- [ ] Production deployment of backend, worker, and frontend (using `VITE_API_BASE_URL`)
