@@ -58,9 +58,11 @@ async function processReviewJob(bullJob) {
   }
 }
 
-async function startWorker() {
-  await mongoose.connect(process.env.MONGO_URI);
-  console.log("[Worker] Connected to MongoDB");
+async function startWorker({ skipDbConnect = false } = {}) {
+  if (!skipDbConnect) {
+    await mongoose.connect(process.env.MONGO_URI);
+    console.log("[Worker] Connected to MongoDB");
+  }
 
   const worker = new Worker(REVIEW_QUEUE_NAME, processReviewJob, {
     connection: redisConnectionOptions,
@@ -70,11 +72,20 @@ async function startWorker() {
   worker.on("failed", (job, err) => {
     console.error(`[Worker] BullMQ job ${job?.id} failed:`, err.message);
   });
-
+  
+  worker.on("error", (err) => {
+    console.error("[Worker] Redis/worker error:", err.message);
+  });
+  
   console.log(`[Worker] Listening on queue "${REVIEW_QUEUE_NAME}"...`);
+  return worker;
 }
 
-startWorker().catch((err) => {
-  console.error("[Worker] Startup error:", err);
-  process.exit(1);
-});
+if (require.main === module) {
+  startWorker().catch((err) => {
+    console.error("[Worker] Startup error:", err);
+    process.exit(1);
+  });
+}
+
+module.exports = { startWorker };
